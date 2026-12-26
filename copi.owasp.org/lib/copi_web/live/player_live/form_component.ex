@@ -81,15 +81,41 @@ defmodule CopiWeb.PlayerLive.FormComponent do
   end
 
   defp save_player(socket, :edit, player_params) do
-    case Cornucopia.update_player(socket.assigns.player, player_params) do
-      {:ok, _player} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, "Player updated successfully")
-         |> push_navigate(to: socket.assigns[:return_to] || socket.assigns[:patch])}
+    player = socket.assigns.player
 
-      {:error, %Ecto.Changeset{} = changeset} ->
-        {:noreply, assign_form(socket, changeset)}
+    if CopiWeb.PlayerSessions.authorized?(socket.assigns[:player_sessions], player.game_id, player.id) do
+      case Cornucopia.Game.find_basic(player.game_id) do
+        {:ok, %{started_at: nil}} ->
+          safe_params = Map.drop(player_params, ["game_id", :game_id])
+
+          case Cornucopia.update_player(player, safe_params) do
+            {:ok, _player} ->
+              {:noreply,
+               socket
+               |> put_flash(:info, "Player updated successfully")
+               |> push_navigate(to: socket.assigns[:return_to] || socket.assigns[:patch])}
+
+            {:error, %Ecto.Changeset{} = changeset} ->
+              {:noreply, assign_form(socket, changeset)}
+          end
+
+        {:ok, _started_game} ->
+          {:noreply,
+           socket
+           |> put_flash(:error, "This game has already started.")
+           |> push_navigate(to: ~p"/games/#{player.game_id}")}
+
+        {:error, _} ->
+          {:noreply,
+           socket
+           |> put_flash(:error, "Game not found.")
+           |> push_navigate(to: ~p"/games")}
+      end
+    else
+      {:noreply,
+       socket
+       |> put_flash(:error, "This player link is not available in this browser session.")
+       |> push_navigate(to: ~p"/games/#{player.game_id}")}
     end
   end
 

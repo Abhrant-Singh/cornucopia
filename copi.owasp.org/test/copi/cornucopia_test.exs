@@ -169,6 +169,18 @@ defmodule Copi.CornucopiaTest do
       assert Cornucopia.get_player!(player.id) == player
     end
 
+    test "get_player_in_game/2 returns player only when scoped to matching game" do
+      {:ok, game_one} = Cornucopia.create_game(@game_attrs)
+      {:ok, game_two} = Cornucopia.create_game(%{name: "other game"})
+      player = player_fixture(%{name: "scoped", game_id: game_one.id})
+
+      assert {:ok, fetched} = Cornucopia.get_player_in_game(game_one.id, player.id)
+      assert fetched.id == player.id
+      assert {:error, :not_found} = Cornucopia.get_player_in_game(game_two.id, player.id)
+      assert {:error, :not_found} = Cornucopia.get_player_in_game(game_one.id, "00000000000000000000000000")
+      assert {:error, :not_found} = Cornucopia.get_player_in_game(game_one.id, "not-a-ulid")
+    end
+
     test "create_player/1 with valid data creates a player" do
       assert {:ok, %Player{} = player} = Cornucopia.create_player(@valid_attrs)
       assert player.name == "some name"

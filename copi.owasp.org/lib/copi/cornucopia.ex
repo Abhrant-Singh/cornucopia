@@ -164,6 +164,22 @@ defmodule Copi.Cornucopia do
   def get_player!(id), do: Repo.get!(Player, id)
 
   @doc """
+  Gets a single player scoped to the given game.
+
+  Returns `{:ok, %Player{}}` if found within the game, or `{:error, :not_found}`
+  if either ID is invalid or the player does not belong to the game.
+  """
+  def get_player_in_game(game_id, id) do
+    with {:ok, cast_game_id} <- Ecto.ULID.cast(game_id),
+         {:ok, cast_id} <- Ecto.ULID.cast(id),
+         %Player{} = player <- Repo.get_by(Player, id: cast_id, game_id: cast_game_id) do
+      {:ok, player}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  @doc """
   Creates a player.
 
   ## Examples
